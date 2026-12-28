@@ -27,9 +27,22 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input{
 #cards .chips button{width:54px;height:54px;padding:0;border-radius:50%;border:4px dashed #fff;background:#8e1b2c;color:#fff;font-weight:800}
 #cards .chips button:disabled{opacity:.35}#cards .link{background:none;border:0;color:var(--gold);text-decoration:underline}
 #back{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:8}#toast{z-index:30}
-#count{position:fixed;inset:0;z-index:20;overflow-y:auto;background:var(--deep);padding:calc(env(safe-area-inset-top,0px) + 10px) 12px calc(env(safe-area-inset-bottom,0px) + 16px)}
-#count>div{max-width:516px;margin:auto}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
-.grid button small{display:block;font-weight:400}`},document.head);
+#count{position:fixed;inset:0;z-index:20;overflow-y:auto;background:radial-gradient(circle at 50% 0,#12503a,#04170f 70%);padding:calc(env(safe-area-inset-top,0px) + 10px) 12px calc(env(safe-area-inset-bottom,0px) + 16px)}
+#count[hidden]{display:none}#count>div{max-width:516px;margin:auto;display:flex;flex-direction:column;gap:10px}
+#count header{display:flex;justify-content:space-between;align-items:center}#count header b{font:800 2rem var(--serif);color:var(--gold)}
+#count button{min-height:44px}.verdict{text-align:center;border-radius:20px;padding:12px;background:#0007;border:2px solid #ffffff22}
+.verdict h2{margin:6px 0 0;font:800 2rem var(--serif)}.verdict p{margin:4px 0 0}
+.verdict.go{background:#8a6a1c;border-color:var(--gold)}.verdict.stop{background:#146c46;border-color:#5fe0a0}.verdict.bad{background:#7d1f2b}
+.verdict>div{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;align-items:center}.verdict strong{font-size:1.5rem;margin-left:8px}
+.mini{width:28px;height:40px;border-radius:5px;background:#fff;color:#222;display:grid;place-content:center;font-weight:900}
+.meter{display:grid;grid-template-columns:1fr auto;gap:3px}.meter i{grid-column:1/-1;height:9px;border-radius:9px;background:#ffffff1c;overflow:hidden}
+.meter u{display:block;height:100%;background:var(--gold)}.meter.win u{background:#4fd694}.meter.lose u{background:#e0596b}
+.cmp{display:flex;gap:8px}.cmp>div{flex:1;text-align:center;padding:8px;border-radius:12px;border:2px solid #ffffff22}.cmp b{display:block;font-size:1.5rem}.cmp .sel{border-color:var(--gold);background:#e3bd6226}
+.keys{display:grid;grid-template-columns:repeat(12,1fr);gap:6px}.keys button{grid-column:span 3;padding:6px 0;border-radius:10px;border:0;background:#fbf5e3;color:#1c140a;font:900 1.4rem var(--serif)}
+.keys button:nth-child(n+5){grid-column:span 4}.keys button:nth-child(n+8){grid-column:span 4}.keys button:nth-child(n+8){grid-column:span 6}.keys button:nth-child(5),.keys button:nth-child(6),.keys button:nth-child(7){grid-column:span 4}
+.keys button small{display:block;font:600 .75rem system-ui}.keys button:disabled{opacity:.25}
+.opts{display:flex;gap:8px;align-items:center;justify-content:center}.opts button{flex:1;border-radius:12px;border:1px solid var(--gold2);background:#0005;color:var(--ivory)}.opts span{flex:2;text-align:center}
+`},document.head);
 
 // ---- regole (punti in mezzi: 7½ = 15; 'm' = matta, re di denari) ----
 const half=v=>v==='m'?0:v>7?1:v*2;
@@ -212,53 +225,73 @@ area.onclick=e=>{
 // ---- conta carte (solo "Nunzio", stanze con carte vere) ----
 const KEYS=['1','2','3','4','5','6','7','f','m'],LABEL={f:'Figura',m:'Matta (Re 🪙)'},FULL={f:11,m:1};
 const num_=k=>k==='f'?8:k==='m'?'m':+k;
-let st={out:[],hand:[],toHand:false,opp:1};
+let st={out:[],hand:[],toHand:false,opp:1,stop:10,tie:'split'};
 try{Object.assign(st,JSON.parse(localStorage.getItem('conta:'+new URLSearchParams(location.search).get('stanza'))))}catch(e){}
 const save=()=>{try{localStorage.setItem('conta:'+new URLSearchParams(location.search).get('stanza'),JSON.stringify(st))}catch(e){}};
 const left=k=>(FULL[k]||4)-[...st.out,...st.hand].filter(x=>x===k).length;
-// stima: gli avversari chiedono carta sotto il 5
+// stima per simulazione: si mescolano le carte rimaste e gli avversari le pescano davvero (senza ripescare le stesse)
 function advise(){
-  const rest=KEYS.map(left),hand=st.hand.map(num_);
-  const dist=Array(17).fill(0); // 16 = sballato
-  const memo=new Map();
-  const each=(h,r,fn)=>{const tot=r.reduce((a,b)=>a+b,0);r.forEach((c,i)=>{if(!c)return;const rr=r.slice();rr[i]--;fn([...h,num_(KEYS[i])],rr,c/tot)});return tot};
-  const opp=(h,r,p)=>{const s=score(h);if(h.length&&(s>=10||!r.some(Boolean)))return dist[Math.min(s,16)]+=p;each(h,r,(hh,rr,q)=>opp(hh,rr,p*q))};
-  opp([],rest,1);
-  const stand=s=>{let w=dist[16];for(let i=0;i<s;i++)w+=dist[i];return Math.pow(w+dist[s]/2,st.opp)};
-  const hit=(h,r)=>{let ev=0;each(h,r,(hh,rr,q)=>ev+=q*best(hh,rr));return ev};
-  function best(h,r){
-    const s=score(h);if(s>15)return 0;if(s===15)return stand(s);
-    const k=h.map(String).sort().join();
-    if(!memo.has(k))memo.set(k,Math.max(stand(s),r.some(Boolean)?hit(h,r):0));
-    return memo.get(k);
+  const rest=KEYS.flatMap(k=>Array(Math.max(0,left(k))).fill(num_(k))),hand=st.hand.map(num_),s=score(hand);
+  let x=12345;const rnd=()=>(x=(Math.imul(x,1664525)+1013904223)>>>0)/4294967296;
+  const N=12000,T=[];for(let t=s+1;t<=15;t++)T.push(t);
+  const zero=()=>({w:0,t:0,v:0}),stay=zero(),draws=T.map(zero),d=rest.slice();
+  // pesca dal mazzo mescolato, gli avversari stanno da st.stop
+  function play(from,mine,out){
+    let i=from,top=0,ties=0;
+    for(let o=0;o<st.opp&&i<d.length;o++){
+      const h=[d[i++]];let v=score(h);
+      while(v<st.stop&&i<d.length){h.push(d[i++]);v=score(h)}
+      if(v>15)continue;
+      if(v>top){top=v;ties=1}else if(v===top)ties++;
+    }
+    if(mine>top){out.w++;out.v++}else if(mine===top){out.t++;if(st.tie==='split')out.v+=1/(ties+1)}
   }
-  const s=score(hand);let bust=0;each(hand,rest,(hh,rr,q)=>{if(score(hh)>15)bust+=q});
-  return{s,bust,stay:s>15?0:stand(s),draw:s<15&&rest.some(Boolean)?hit(hand,rest):0};
+  for(let n_=0;n_<N;n_++){
+    for(let i=0;i<d.length;i++){const j=i+(rnd()*(d.length-i)|0);[d[i],d[j]]=[d[j],d[i]]}
+    if(s<=15)play(0,s,stay);
+    if(s<15&&d.length)T.forEach((t,k)=>{
+      const h=hand.slice();let i=0,v;
+      do{h.push(d[i++]);v=score(h)}while(v<t&&i<d.length);
+      if(v<=15)play(i,v,draws[k]);
+    });
+  }
+  const draw=draws.reduce((a,b)=>b.v>a.v?b:a,zero());
+  const pc=o=>({w:o.w/N,t:o.t/N,v:o.v/N});
+  const bust=rest.length?rest.filter(c=>score([...hand,c])>15).length/rest.length:0;
+  return{s,bust,stay:pc(stay),draw:pc(draw),canDraw:s<15&&rest.length>0};
 }
 const panel=el('div',{id:'count',hidden:true},document.body);
 const pct=x=>Math.round(x*100)+'%';
+const tile=k=>`<span class="mini">${k==='f'?'½':k==='m'?'★':k}</span>`;
+const meter=(name,v,cls)=>`<div class="meter ${cls}"><span>${name}</span><b>${pct(v)}</b><i><u style="width:${v*100}%"></u></i></div>`;
 function count_(){
   if(panel.hidden)return;
   const total=KEYS.reduce((t,k)=>t+left(k),0);
-  let res='<p>Segna le carte uscite, poi passa a “La mia mano”.</p>';
+  let res='<div class="verdict"><h2>Qual è la tua carta?</h2><p>Segna le carte uscite, poi scegli “La mia mano”.</p></div>';
   if(st.hand.length){
-    const a=advise(),go=a.draw>a.stay;
-    res=`<p>Mano: <b>${st.hand.map(k=>LABEL[k]||k).join(', ')}</b> = <b>${show(a.s)}</b></p>`+(a.s>15?'<h1>Sballato</h1>':`<h1>${go?'CHIEDI CARTA':'STAI'}</h1><p class="line"><span>Sballi se chiedi</span><b>${pct(a.bust)}</b></p><p class="line"><span>Vinci se stai (stima)</span><b>${pct(a.stay)}</b></p><p class="line"><span>Vinci se chiedi (stima)</span><b>${pct(a.draw)}</b></p>`);
+    const a=advise(),go=a.canDraw&&a.draw.v>a.stay.v,best=go?a.draw:a.stay;
+    res=`<div class="verdict ${a.s>15?'bad':go?'go':'stop'}"><div>${st.hand.map(tile).join('')}<strong>${show(a.s)}</strong></div><h2>${a.s>15?'SBALLATO':go?'CHIEDI CARTA':'STAI'}</h2></div>`;
+    if(a.s<=15)res+=meter('Vinci da solo',best.w,'win')+meter('Pareggi',best.t,'')+meter('Perdi',Math.max(0,1-best.w-best.t),'lose')+`<div class="cmp"><div class="${go?'':'sel'}">Se stai<b>${pct(a.stay.v)}</b></div><div class="${go?'sel':''}">Se chiedi<b>${a.canDraw?pct(a.draw.v):'–'}</b></div></div>`+meter('Rischio di sballare se chiedi',a.bust,'lose');
   }
-  panel.innerHTML=`<div><div class="row" style="justify-content:space-between"><b>Restano ${total} carte</b><button class="alt" data-c="close">Chiudi</button></div>
-<div class="tabs"><button class="${st.toHand?'':'sel'}" data-c="seen">Uscite</button><button class="${st.toHand?'sel':''}" data-c="mine">La mia mano</button></div>
-<div class="grid">${KEYS.map(k=>`<button data-k="${k}" ${left(k)?'':'disabled'}>${LABEL[k]||k}<small>${left(k)} · ${pct(total?left(k)/total:0)}</small></button>`).join('')}</div>
-<div class="box">${res}<div class="row"><button class="alt" data-c="opp">Avversari: ${st.opp}</button></div></div>
-<div class="row"><button class="alt" data-c="undo">Annulla</button><button class="alt" data-c="end">Fine mano</button><button class="take" data-c="deck">Mazzo nuovo</button></div></div>`;
+  panel.innerHTML=`<div><header><div><b>${total}</b> carte nel mazzo</div><button class="alt" data-c="close">✕</button></header>
+${res}
+<div class="tabs"><button class="${st.toHand?'':'sel'}" data-c="seen">Carte uscite</button><button class="${st.toHand?'sel':''}" data-c="mine">La mia mano</button></div>
+<div class="keys">${KEYS.map(k=>`<button data-k="${k}" ${left(k)>0?'':'disabled'}>${k==='f'?'Figura':k==='m'?'Matta':k}<small>${left(k)} · ${pct(total?left(k)/total:0)}</small></button>`).join('')}</div>
+<div class="opts"><button data-c="less">−</button><span>Avversari: <b>${st.opp}</b></span><button data-c="more">+</button></div>
+<div class="opts"><button data-c="stop">Stanno da ${show(st.stop)}</button><button data-c="tie">Pari: ${st.tie==='split'?'si divide':'perdo'}</button></div>
+<div class="opts"><button data-c="undo">↶ Annulla</button><button data-c="end">Fine mano</button><button data-c="deck">Mazzo nuovo</button></div></div>`;
 }
 let order=[];
 panel.onclick=e=>{
-  const b=e.target.closest('button');if(!b)return;
+  const b=e.target.closest('button');if(!b||b.disabled)return;
   const {k,c}=b.dataset;
-  if(k&&left(k)){const to=st.toHand?'hand':'out';st[to].push(k);order.push(to)}
+  if(k&&left(k)>0){const to=st.toHand?'hand':'out';st[to].push(k);order.push(to)}
   if(c==='close')panel.hidden=true;
   if(c==='seen'||c==='mine')st.toHand=c==='mine';
-  if(c==='opp')st.opp=st.opp%11+1;
+  if(c==='less')st.opp=Math.max(1,st.opp-1);
+  if(c==='more')st.opp=Math.min(11,st.opp+1);
+  if(c==='stop')st.stop=st.stop>=12?8:st.stop+1;
+  if(c==='tie')st.tie=st.tie==='split'?'lose':'split';
   if(c==='undo'){const to=order.pop()||(st.hand.length?'hand':'out');st[to].pop()}
   if(c==='end'){st.out.push(...st.hand);st.hand=[];st.toHand=false;order=[]}
   if(c==='deck'){st.out=[];st.hand=[];st.toHand=false;order=[]}

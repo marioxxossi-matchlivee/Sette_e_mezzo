@@ -460,7 +460,7 @@ cv.addEventListener('pointermove',e=>{
 });
 function listen(){
   const flip=window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission?-1:1;
-  addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;sensed=true;$('tilt').hidden=true;tx=-g.x*flip;ty=g.y*flip});
+  addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;sensed=true;$('tilt').hidden=true;tx=g.x*flip;ty=-g.y*flip});
 }
 async function tilt(){
   try{

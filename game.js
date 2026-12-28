@@ -74,12 +74,18 @@ function deck(seed){
 }
 const val=c=>c===9?'m':c%10+1; // carta 9 = re di denari
 // la mano si ricostruisce da seme + mosse, uguale su tutti i telefoni
+const MIN=20; // puntata minima in centesimi
+const paidIn=(p,g)=>p.b?.n===g.n?p.b.c:0;
 function table(){
   const g=list.map(p=>p.g).filter(Boolean).sort((x,y)=>y.n-x.n)[0];if(!g)return null;
   const d=deck(g.seed),ps=g.ids.map(id=>list.find(p=>p.id===id)).filter(Boolean);
   let next=g.ids.length+(g.dealer?1:0),turn=null,bank=null;
-  const hands=ps.map(p=>({p,cards:[d[g.ids.indexOf(p.id)]]}));
-  for(const h of hands){
+  // prima si guarda la carta e si punta (o si passa), poi si gioca
+  const todo=ps.filter(p=>p.b?.n!==g.n&&!p.gone&&!(g.out||[]).includes(p.id));
+  const hands=ps.map(p=>({p,cards:[d[g.ids.indexOf(p.id)]],fold:p.b?.n!==g.n||!!p.b.fold}));
+  for(const h of hands)h.s=score(h.cards.map(val));
+  if(!todo.length)for(const h of hands){
+    if(h.fold)continue;
     let done=false;
     for(const a of (h.p.a?.n===g.n?h.p.a.acts:'')){
       if(a==='c')h.cards.push(d[next++%40]);else done=true;
@@ -90,15 +96,31 @@ function table(){
   if(g.dealer){
     bank={cards:[d[g.ids.length]]};
     // il mazziere gioca per ultimo: chiede carta finché non batte (pari compreso) almeno metà dei giocatori
-    if(!turn&&hands.some(h=>h.s<=15))while(hands.filter(h=>h.s>15||h.s<=score(bank.cards.map(val))).length*2<hands.length)bank.cards.push(d[next++%40]);
+    const live=hands.filter(h=>!h.fold);
+    if(!todo.length&&!turn)while(live.filter(h=>h.s>15||h.s<=score(bank.cards.map(val))).length*2<live.length)bank.cards.push(d[next++%40]);
     bank.s=score(bank.cards.map(val));
   }
-  return{g,hands,turn,bank};
+  return{g,hands,turn,bank,todo,over:!todo.length&&!turn};
 }
-const wins=(x,bank)=>x.s<=15&&(bank.s>15||x.s>bank.s);
-const winners=t=>{if(t.bank)return t.hands.filter(x=>wins(x,t.bank));const ok=t.hands.filter(x=>x.s<=15),top=Math.max(...ok.map(x=>x.s));return ok.filter(x=>x.s===top)};
+const wins=(x,bank)=>!x.fold&&x.s<=15&&(bank.s>15||x.s>bank.s);
+const winners=t=>{if(t.bank)return t.hands.filter(x=>wins(x,t.bank));const ok=t.hands.filter(x=>!x.fold&&x.s<=15),top=Math.max(...ok.map(x=>x.s));return ok.filter(x=>x.s===top)};
+// senza mazziere: da ogni avversario si vince al massimo quanto si è puntato, l'eccedenza torna a chi l'ha messa
+function payouts(t){
+  const ok=t.hands.filter(x=>!x.fold&&x.s<=15),pay={};if(!ok.length)return pay;
+  const c=x=>paidIn(x.p,t.g),add=(x,v)=>{if(v>0)pay[x.p.id]=(pay[x.p.id]||0)+v};
+  let prev=0,carry=t.g.pot;
+  for(const L of [...new Set(ok.map(c))].sort((a,b)=>a-b)){
+    const sum=carry+t.hands.reduce((a,x)=>a+Math.min(c(x),L)-Math.min(c(x),prev),0);
+    const elig=ok.filter(x=>c(x)>=L),top=Math.max(...elig.map(x=>x.s)),w=elig.filter(x=>x.s===top);
+    w.forEach((x,i)=>add(x,Math.floor(sum/w.length)+(i?0:sum%w.length)));
+    prev=L;carry=0;
+  }
+  t.hands.forEach(x=>add(x,c(x)-prev));
+  return pay;
+}
 // chi deve ancora regolare la mano finita
-const owes=t=>!t||t.turn?[]:(t.bank?t.hands:winners(t)).map(x=>x.p).filter(p=>(!p.gone||p.id===uid)&&p.paid!==t.g.n);
+const owes=t=>!t||!t.over?[]:(t.bank?t.hands.filter(x=>paidIn(x.p,t.g)):t.hands.filter(x=>payouts(t)[x.p.id])).map(x=>x.p).filter(p=>(!p.gone||p.id===uid)&&p.paid!==t.g.n);
+const eligible=()=>list.filter(p=>!p.gone&&Math.round(cash(p)*100)>=MIN);
 const area=el('div',{id:'cards',hidden:true},document.body);
 const back=el('button',{id:'back',textContent:'🂠 Torna al tavolo',hidden:true},document.body);
 let dealer=true,bet=0,small=false,seen=new Set(),timer=0;
@@ -111,9 +133,9 @@ function cards(){
   const dig=mode()==='digitali'&&!!me&&!me.gone;
   area.hidden=!dig||small;back.hidden=!dig||!small;
   if(area.hidden){if(me?.gone&&owes(table()).some(p=>p.id===uid))later(settle,500);return}
-  const t=table(),active=list.filter(p=>!p.gone),driver=active[0]?.id===uid,over=!t?.turn,nx=(t?.g.n||0)+1;
-  const owed=owes(t),ready=active.filter(p=>p.b?.n===nx),mineBet=me.b?.n===nx;
-  const label=x=>show(x.s)+(x.s>15?' · SBALLATO':'');
+  const t=table(),active=list.filter(p=>!p.gone),driver=active[0]?.id===uid,over=!t||t.over;
+  const owed=owes(t);
+  const label=x=>x.fold&&t.over?'PASSA':show(x.s)+(x.s>15?' · SBALLATO':'');
   let top='',mid='',low='',dock='',msg='';
   if(t){
     if(t.bank)top=hand('Mazziere','bank',t.bank.cards,over?label(t.bank):'',over,'',t.g);
@@ -124,25 +146,23 @@ function cards(){
     }
     if(over){
       const w=winners(t);
-      msg=!t.hands.length?'Mano annullata':t.bank?(w.some(x=>x.p.id===uid)?'Hai vinto! 🎉':t.g.ids.includes(uid)?'Vince il mazziere':w.length?'Battono il mazziere: '+w.map(x=>esc(x.p.name)).join(', '):'Vince il mazziere'):w.some(x=>x.p.id===uid)?(w.length>1?'Pareggio!':'Hai vinto! 🎉'):w.length?'Vince '+w.map(x=>esc(x.p.name)).join(' e '):'Tutti sballati: il piatto resta';
+      msg=!t.hands.length?'Mano annullata':t.hands.some(x=>x.p.id===uid&&x.fold)?'Hai passato':t.bank?(w.some(x=>x.p.id===uid)?'Hai vinto! 🎉':t.g.ids.includes(uid)?'Vince il mazziere':w.length?'Battono il mazziere: '+w.map(x=>esc(x.p.name)).join(', '):'Vince il mazziere'):w.some(x=>x.p.id===uid)?(w.length>1?'Pareggio!':'Hai vinto! 🎉'):w.length?'Vince '+w.map(x=>esc(x.p.name)).join(' e '):'Tutti sballati: il piatto resta';
     }
   }
-  if(!over){
+  const waiting=a=>`<p>Aspetto ${a.map(p=>esc(p.name)).join(', ')}…</p>`;
+  if(t&&t.todo.length){
+    if(t.todo.some(p=>p.id===uid)){
+      const max=Math.max(0,Math.round(cash(me)*100)-MIN);bet=Math.min(bet,max);
+      dock=`<p>Guarda la tua carta. Puntata: <strong>${eur(MIN+bet)}</strong></p><div class="chips">${[20,50,100,200,500].map(c=>`<button data-chip="${c}" ${bet+c>max?'disabled':''}>+${c<100?c+'c':c/100+'€'}</button>`).join('')}</div><div class="bar"><button class="alt" data-g="zero">Azzera</button><button class="alt" data-g="fold">Passa (−${eur(MIN)})</button><button class="take" data-g="bet">Punta</button></div>`;
+    }else dock=waiting(t.todo)+(driver?'<div class="bar"><button class="alt" data-g="force">Vai avanti senza aspettare</button></div>':'');
+  }else if(!over){
     if(t.turn===uid)dock='<p>Tocca a te</p><div class="bar"><button data-g="c">Carta</button><button class="take" data-g="s">Sto</button></div>';
     else dock=`<p>Gioca ${esc(list.find(p=>p.id===t.turn)?.name||'')}…</p>`+(driver?'<div class="bar"><button class="alt" data-g="void">Annulla mano</button></div>':'');
   }else if(owed.some(p=>p.id===uid)){dock='<p>Pago la mano…</p>';later(settle,1800)}
-  else if(!mineBet){
-    const max=Math.round(cash(me)*100);bet=Math.min(bet,max);
-    dock=max<=0?'<p>Saldo finito</p><div class="bar"><button data-g="skip">Salta la mano</button></div>':
-      `<p>La tua puntata: <strong>${eur(bet)}</strong></p><div class="chips">${[20,50,100,200,500].map(c=>`<button data-chip="${c}" ${bet+c>max?'disabled':''}>${c<100?c+'c':c/100+'€'}</button>`).join('')}</div><div class="bar"><button class="alt" data-g="zero">Azzera</button><button class="alt" data-g="skip">Passa</button><button class="take" data-g="bet" ${bet?'':'disabled'}>Punta</button></div>`;
-    if(driver)dock+=`<button class="link" data-g="dealer">Mazziere automatico: ${dealer?'sì':'no'}</button>`;
-  }else{
-    const wait=[...new Set([...owed,...active.filter(p=>p.b?.n!==nx)])];
-    dock=`<p>${wait.length?'Aspetto '+wait.map(p=>esc(p.name)).join(', '):ready.some(p=>p.b.c>0)?'Distribuisco…':'Hanno passato tutti'}</p>`;
-    if(!wait.length&&!ready.some(p=>p.b.c>0))dock+='<div class="bar"><button data-g="rebet">Punta di nuovo</button></div>';
-    else if(driver&&wait.length&&ready.some(p=>p.b.c>0))dock+='<div class="bar"><button class="alt" data-g="force">Distribuisci senza aspettare</button></div>';
-    if(driver&&!wait.length&&ready.some(p=>p.b.c>0))later(()=>deal(),900);
-  }
+  else if(owed.length)dock=waiting(owed);
+  else if(!eligible().length)dock='<p>Saldo insufficiente per la puntata minima</p>';
+  else{dock='<p>Nuova mano tra poco…</p>';if(driver)later(deal,t?4000:900)}
+  if(driver)dock+=`<button class="link" data-g="dealer">Mazziere automatico (prossima mano): ${dealer?'sì':'no'}</button>`;
   area.innerHTML=`<header><button data-g="exit">⏻ Esci</button><span>Saldo <b>${eur(Math.round(cash(me)*100))}</b></span><button data-g="menu">☰ Menu</button></header>
 <div class="felt">${top}<div class="pot">Piatto ${eur(Math.round(S.pot*100))}</div>${msg?`<p class="result">${msg}</p>`:''}<div class="others">${mid}</div>${low}</div><footer>${dock}</footer>`;
 }
@@ -152,17 +172,17 @@ function send(change){
   const d=change();if(d)write(async()=>{await mine(d);prev=null});
 }
 const move=(d,kind,c)=>d.m=[...d.m,{t:Math.max(Date.now(),...list.flatMap(p=>(p.m||[]).map(y=>y.t+1))),...(kind==='put'?{put:split(c)}:{take:c})}];
-const deal=force=>send(()=>{
-  const t=table(),nx=(t?.g.n||0)+1,active=list.filter(p=>!p.gone);
-  if(t?.turn||(!force&&(owes(t).length||active.some(p=>p.b?.n!==nx))))return;
-  const ids=active.filter(p=>p.b?.n===nx&&p.b.c>0).map(p=>p.id);if(!ids.length)return;
-  return{...data(),g:{n:nx,seed:crypto.getRandomValues(new Uint32Array(1))[0],ids,pot:Math.round(S.pot*100),dealer,st:Object.fromEntries(active.map(p=>[p.id,p.b?.n===nx?p.b.c:0]))}};
+const deal=()=>send(()=>{
+  const t=table();if(t&&(!t.over||owes(t).length))return;
+  const ids=eligible().map(p=>p.id);if(!ids.length)return;
+  bet=0;
+  return{...data(),g:{n:(t?.g.n||0)+1,seed:crypto.getRandomValues(new Uint32Array(1))[0],ids,pot:Math.round(S.pot*100),dealer}};
 });
 // pagamento automatico; "bank" è quanto arriva dal mazziere (o va a lui)
 const settle=()=>send(()=>{
   const t=table();if(!owes(t).some(p=>p.id===uid))return;
   const d=data(),w=winners(t),i=w.findIndex(x=>x.p.id===uid);
-  const c=t.bank?t.g.st?.[uid]??t.g.pot:Math.floor(t.g.pot/w.length)+(i?0:t.g.pot%w.length);
+  const c=t.bank?paidIn(me,t.g):payouts(t)[uid];
   d.paid=t.g.n;
   if(c>0){d.out+=c;if(t.bank)d.bank=n(me.bank)+(i<0?-c:c);move(d,'take',c)}
   return d;
@@ -176,16 +196,15 @@ area.onclick=e=>{
   if(k==='dealer'){dealer=!dealer;return cards()}
   if(k==='menu'){small=true;return cards()}
   if(k==='exit')return document.querySelector('[data-a="exit"]').click();
-  if(k==='force')return deal(true);
   send(()=>{
-    const t=table(),d=data(),nx=(t?.g.n||0)+1;
-    if(k==='bet'||k==='skip'){
-      if(t?.turn||me.b?.n===nx)return;
-      const c=k==='bet'?Math.min(bet,Math.round(cash(me)*100)):0;
-      d.b={n:nx,c};if(c){d.in+=c;move(d,'put',c)}
-    }else if(k==='rebet')d.b=null;
-    else if(k==='void'){d.g={n:t.g.n+1,seed:0,ids:[],pot:0}}
-    else{if(t?.turn!==uid)return;d.a={n:t.g.n,acts:(me.a?.n===t.g.n?me.a.acts:'')+k}}
+    const t=table(),d=data();if(!t)return;
+    if(k==='bet'||k==='fold'){
+      if(!t.todo.some(p=>p.id===uid))return;
+      const c=Math.min(MIN+(k==='bet'?bet:0),Math.round(cash(me)*100));
+      d.b={n:t.g.n,c,fold:k==='fold'};d.in+=c;move(d,'put',c);
+    }else if(k==='force')d.g={...t.g,out:t.todo.map(p=>p.id)};
+    else if(k==='void')d.g={n:t.g.n+1,seed:0,ids:[],pot:0};
+    else{if(t.turn!==uid)return;d.a={n:t.g.n,acts:(me.a?.n===t.g.n?me.a.acts:'')+k}}
     return d;
   });
 };

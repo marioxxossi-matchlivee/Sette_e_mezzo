@@ -137,7 +137,7 @@ h1,#pot,.money,.player span{font-variant-numeric:lining-nums tabular-nums}
 <button class="full" data-a="join" id="enter">Entra al tavolo</button></div>
 </section>
 <section class="screen" id="game" hidden>
-<div class="top"><button class="icon" data-a="profile" aria-label="Modifica profilo" id="myav"></button><div><b id="myname"></b><div class="money" id="mine" style="text-align:left;width:auto"></div></div><button class="alt" id="tilt" data-a="tilt">Inclina</button><button class="icon" data-a="mute" id="mute" aria-label="Audio"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M3 9.5h3.5L12 5v14l-5.5-4.5H3z"/><path d="M15 9q2 3 0 6M17.8 6.5q4 5.500 0 11"/></svg></button></div>
+<div class="top"><button class="icon" data-a="profile" aria-label="Modifica profilo" id="myav"></button><div><b id="myname"></b><div class="money" id="mine" style="text-align:left;width:auto"></div></div><button class="alt" id="tilt" data-a="tilt">Inclina</button><button class="icon" data-a="exit" aria-label="Esci dal profilo" title="Esci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M14 8l4 4-4 4M18 12H9"/></svg></button><button class="icon" data-a="mute" id="mute" aria-label="Audio"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M3 9.5h3.5L12 5v14l-5.5-4.5H3z"/><path d="M15 9q2 3 0 6M17.8 6.5q4 5.500 0 11"/></svg></button></div>
 <div class="tabs"><button class="sel" data-a="tab" data-v="play">Tavolo</button><button data-a="tab" data-v="rank">Classifica</button></div>
 <div id="play" class="screen">
 <div class="plaque"><span class="label">Nel piatto</span><div id="pot">0,00 €</div></div>
@@ -203,10 +203,10 @@ const okImg=a=>typeof a==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/
 const inner=p=>okImg(p.avatar)?`<img class="av" src="${p.avatar}" alt="">`:`<span class="av">${esc(String(p.name||'?')[0].toUpperCase())}</span>`;
 $('chips').innerHTML=CHIPS.map(c=>`<button class="chip" style="--c:${c[2]}" data-a="chip" data-v="${c[0]}">${c[1]}</button>`).join('');
 function screens(){
-  const join=!me||editing;
+  const join=!me||editing||me.gone;
   $('join').hidden=!join;$('game').hidden=join;
   $('budget').hidden=$('blabel').hidden=!!me;
-  $('enter').textContent=me?'Salva profilo':'Entra al tavolo';
+  $('enter').textContent=me&&!me.gone?'Salva profilo':'Entra al tavolo';
 }
 function paint(){
   const oldPot=S.pot,oldList=list.old||[];
@@ -224,8 +224,8 @@ function paint(){
   const gone=was.filter(c=>!coins.includes(c)).slice(0,40);let taker=null;
   inc.forEach((v,i)=>{const [x,y]=center($('seats'));lob(v,{x,y,w:24},i*90)});
   if(me){$('myname').textContent=me.name;$('mine').textContent=num(cash(me))+' €';$('myav').innerHTML=inner(me)}
-  $('seats').innerHTML=list.map(p=>`<div data-id="${esc(p.id)}">${inner(p)}${esc(p.name)}</div>`).join('');
-  $('list').innerHTML=[...list].sort((a,b)=>cash(b)-cash(a)).map((p,i)=>{const d=cash(p)-n(p.start)/100;return `<div class="box player">${i+1}${inner(p)}<b>${esc(p.name)}<small>${d>0?'+':''}${num(d)} €</small></b><span>${num(cash(p))} €</span></div>`}).join('');
+  $('seats').innerHTML=list.filter(p=>!p.gone).map(p=>`<div data-id="${esc(p.id)}">${inner(p)}${esc(p.name)}</div>`).join('');
+  $('list').innerHTML=[...list].sort((a,b)=>cash(b)-cash(a)).map((p,i)=>{const d=cash(p)-n(p.start)/100;return `<div class="box player">${i+1}${inner(p)}<b>${esc(p.name)}${p.gone?' (uscito)':''}<small>${d>0?'+':''}${num(d)} €</small></b><span>${num(cash(p))} €</span></div>`}).join('');
   host=list[0]?.id===uid;$('reset').hidden=!host;
   if(!first){
     list.forEach(p=>{
@@ -273,10 +273,17 @@ document.addEventListener('click',e=>{
   if(a==='clear'){$('amt').value='';sel=[];stage();return}
   if(!db){toast('Collegamento non ancora pronto');return}
   if(a==='profile'){editing=true;$('name').value=me.name;photo=me.avatar||'';$('preview').innerHTML=inner(me);screens();return}
+  if(a==='exit'){
+    if(!leaving){leaving=true;toast('Tocca ancora per uscire');setTimeout(()=>leaving=false,3000);return}
+    leaving=false;const d={...data(),gone:true},g=list.map(p=>p.g).filter(Boolean).sort((x,y)=>y.n-x.n)[0];
+    if(g&&g.ids.includes(uid))d.a={n:g.n,acts:(me.a?.n===g.n?me.a.acts:'')+'s'}; // chi esce sta
+    write(async()=>{await mine(d);prev=null;editing=false;photo='';$('name').value='';$('preview').innerHTML=EMPTY;screens()});
+    return;
+  }
   if(a==='join'){
     const name=$('name').value.trim();
     if(!name){FX.no();toast('Scrivi il tuo nome');return}
-    const d=me?{...data(),name,avatar:photo}:{name,avatar:photo,start:Math.max(0,Math.round(parse($('budget').value)*100)),in:0,out:0,mode:newRoomMode()};
+    const d=me?{...data(),name,avatar:photo,gone:false}:{name,avatar:photo,start:Math.max(0,Math.round(parse($('budget').value)*100)),in:0,out:0,mode:newRoomMode()};
     write(async()=>{await mine(d);editing=false;screens()});
   }
   if(a==='put'||a==='take'||a==='all'){
@@ -298,6 +305,7 @@ document.addEventListener('click',e=>{
     write(async()=>{for(const p of list)await db.doc('players/'+p.id).delete();prev=null});
   }
 });
+let leaving=false;const EMPTY=$('preview').innerHTML;
 const ON='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M3 9.5h3.5L12 5v14l-5.5-4.5H3z"/><path d="M15 9q2 3 0 6M17.8 6.5q4 5.500 0 11"/></svg>',OFF='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M3 9.5h3.5L12 5v14l-5.5-4.5H3z"/><path d="M15.500 9.500l5 5M20.500 9.500l-5 5"/></svg>';
 $('mute').innerHTML=muted?OFF:ON;
 setTimeout(()=>{stage();$('amt').addEventListener('input',()=>{sel=split(Math.round(parse($('amt').value)*100));stage()})});

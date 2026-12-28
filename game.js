@@ -48,7 +48,7 @@ const val=c=>c===9?'m':c%10+1; // carta 9 = re di denari
 const face=c=>`<span class="pc">${NAMES[c%10+1]||c%10+1}<br>${SUITS[c/10|0]}</span>`;
 // la mano si ricostruisce da seme + mosse, uguale su tutti i telefoni
 function table(){
-  const g=list[0]?.g;if(!g)return null;
+  const g=list.map(p=>p.g).filter(Boolean).sort((x,y)=>y.n-x.n)[0];if(!g)return null;
   const d=deck(g.seed),ps=g.ids.map(id=>list.find(p=>p.id===id)).filter(Boolean);
   let next=g.ids.length,turn=null;
   const hands=ps.map(p=>({p,cards:[d[g.ids.indexOf(p.id)]]}));
@@ -66,7 +66,7 @@ const area=el('div',{id:'cards',hidden:true},document.querySelector('.well'));
 let armedNew=false;
 function cards(){
   area.hidden=mode()!=='digitali';if(area.hidden)return;
-  const t=table(),host=list[0]?.id===uid;let h='';
+  const t=table(),host=list.find(p=>!p.gone)?.id===uid;let h='';
   if(t){
     const over=!t.turn;
     h=t.hands.map(x=>{
@@ -89,7 +89,7 @@ area.onclick=e=>{
     if(t?.turn&&!armedNew){armedNew=true;cards();return}
     armedNew=false;
     const n=(t?.g.n||0)+1;
-    d.g={n,seed:crypto.getRandomValues(new Uint32Array(1))[0],ids:list.map(p=>p.id)};d.a={n,acts:''};
+    d.g={n,seed:crypto.getRandomValues(new Uint32Array(1))[0],ids:list.filter(p=>!p.gone).map(p=>p.id)};d.a={n,acts:''};
   }else{
     if(t?.turn!==uid)return;
     d.a={n:t.g.n,acts:(me.a?.n===t.g.n?me.a.acts:'')+k};
@@ -154,7 +154,7 @@ panel.onclick=e=>{
 };
 let btn;
 function secret(){
-  const on=me&&String(me.name).trim().toLowerCase()==='nunzio'&&mode()==='vere';
+  const on=me&&!me.gone&&String(me.name).trim().toLowerCase()==='nunzio'&&mode()==='vere';
   if(on&&!btn){btn=el('button',{className:'icon',textContent:'•••'});btn.onclick=()=>{panel.hidden=false;count_()};$('tilt').before(btn)}
   if(!on){btn?.remove();btn=null;panel.hidden=true}
 }

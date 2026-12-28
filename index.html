@@ -185,7 +185,7 @@ function fly(from,to,n){
   }
 }
 const n=v=>Number(v)||0;
-const cash=p=>(n(p.start)+n(p.out)-n(p.in))/100;
+const cash=p=>(n(p.start)+n(p.out)-n(p.in)+n(p.bank))/100;
 let S={pot:0},db,uid,host=false,list=[],me=null,prev=null,busy=false,armed=false,first=true,editing=false,photo='',muted=false,ac;
 try{muted=localStorage.getItem('muto')==='1'}catch(e){}
 function tone(f,t=0,d=.12,type='sine',vol=.15){
@@ -233,7 +233,9 @@ function paint(){
       if(!o){toast(p.name+' si è seduto al tavolo');tone(660);tone(880,.12);return}
       const put=n(p.in)-n(o.in),got=n(p.out)-n(o.out),who=p.id===uid?'Hai':p.name+' ha';
       if(put>0){toast(who+' puntato '+num(put/100)+' €');if(p.id!==uid)FX.coin()}
-      if(got>0){toast(who+' incassato '+num(got/100)+' €');S.pot?FX.coin():FX.win();taker=p.id}
+      const won=n(p.bank)-n(o.bank);
+      if(won<0){toast('Il mazziere prende '+num(-won/100)+' €');FX.no()}
+      else if(got>0){toast(who+' incassato '+num(got/100)+' €');S.pot?FX.coin():FX.win();taker=p.id}
     });
     if(taker)collect(gone,taker,oldPot);else if(oldPot!==S.pot)count($('pot'),oldPot,S.pot,' €');
   }

@@ -436,8 +436,8 @@ const cv=$('bowl'),cx=cv.getContext('2d');
 function frame(){
   cx.clearRect(0,0,600,600);
   for(const c of coins){
-    c.vx=(c.vx+tx*.09+(150-c.x)*(sensed?.0004:.003))*.9;
-    c.vy=(c.vy+ty*.09+(150-c.y)*(sensed?.0004:.003))*.9;
+    c.vx=(c.vx+tx*.22+(sensed?0:(150-c.x)*.003))*.92;
+    c.vy=(c.vy+ty*.22+(sensed?0:(150-c.y)*.003))*.92;
     c.x+=c.vx;c.y+=c.vy;
   }
   for(let i=0;i<coins.length;i++)for(let j=i+1;j<coins.length;j++){
@@ -458,9 +458,21 @@ cv.addEventListener('pointermove',e=>{
   const q=cv.getBoundingClientRect(),x=(e.clientX-q.left)/q.width*300,y=(e.clientY-q.top)/q.height*300;
   coins.forEach(c=>{const dx=c.x-x,dy=c.y-y,d=Math.hypot(dx,dy);if(d<50&&d>0){c.vx+=dx/d*2;c.vy+=dy/d*2}});
 });
+// scuotendo il telefono le monete saltano e tintinnano
+let lastG=null,lastShake=0;
+function shake(g){
+  const v=[g.x,g.y,g.z||0],jolt=lastG?Math.hypot(v[0]-lastG[0],v[1]-lastG[1],v[2]-lastG[2]):0;lastG=v;
+  const now=Date.now();
+  if(jolt<7||now-lastShake<90||!coins.length||document.getElementById('cards')?.hidden===false)return;
+  lastShake=now;
+  const hits=Math.min(9,2+coins.length/4+jolt/6|0),vol=Math.min(.12,.03+jolt/300);
+  for(let i=0;i<hits;i++){const f=2200+Math.random()*2600,t=Math.random()*.11;tone(f,t,.07,'triangle',vol);tone(f*1.47,t,.04,'sine',vol*.6)}
+  coins.forEach(c=>{c.vx+=(Math.random()-.5)*jolt;c.vy+=(Math.random()-.5)*jolt});
+  buzz(25);
+}
 function listen(){
   const flip=window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission?-1:1;
-  addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;sensed=true;$('tilt').hidden=true;tx=g.x*flip;ty=-g.y*flip});
+  addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;sensed=true;$('tilt').hidden=true;tx=g.x*flip;ty=-g.y*flip;shake(g)});
 }
 async function tilt(){
   try{

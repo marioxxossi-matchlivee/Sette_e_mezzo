@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>Sette e mezzo: la stanza</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -132,7 +132,7 @@ h1,#pot,.money,.player span{font-variant-numeric:lining-nums tabular-nums}
 <div class="hero"><p>Tavolo privato</p><h1>Sette e mezzo</h1></div>
 <div class="av big" id="preview"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M3 7l5 4 4-7 4 7 5-4-2 11H5z"/><path d="M5.500 21h13"/></svg></div>
 <div class="row pick"><label><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/><circle class="f" cx="18" cy="10.500" r=".8"/></svg>Scatta<input type="file" accept="image/*" capture="user" class="photo" hidden></label><label><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="15" height="14" rx="2"/><path d="M3 7v12a2 2 0 002 2h12M7 15l4-5 3 3 2-2 4 4"/><circle class="f" cx="16.500" cy="7.500" r="1.3"/></svg>Galleria<input type="file" accept="image/*" class="photo" hidden></label></div>
-<div class="box"><div class="label">Il tuo nome</div><input class="field" id="name" maxlength="18" placeholder="Come ti chiamano?" autocomplete="off">
+<div class="box"><div class="label">Il tuo nome</div><input class="field" id="name" maxlength="18" placeholder="Nickname" autocomplete="off">
 <div class="label" id="blabel">Quanto hai in tasca (€)</div><input class="field" id="budget" inputmode="decimal" value="10,00">
 <button class="full" data-a="join" id="enter">Entra al tavolo</button></div>
 </section>
@@ -245,7 +245,7 @@ async function write(fn){
   busy=false;
 }
 const mine=d=>db.doc('players/'+uid).set(d);
-const data=()=>({name:me.name,avatar:me.avatar||'',start:n(me.start),in:n(me.in),out:n(me.out),m:me.m||[]});
+const data=()=>{const {id,...d}=me;return{...d,avatar:me.avatar||'',m:me.m||[]}};
 document.addEventListener('change',e=>{
   if(!e.target.classList.contains('photo')||!e.target.files[0])return;
   const img=new Image(),url=URL.createObjectURL(e.target.files[0]);
@@ -276,7 +276,7 @@ document.addEventListener('click',e=>{
   if(a==='join'){
     const name=$('name').value.trim();
     if(!name){FX.no();toast('Scrivi il tuo nome');return}
-    const d=me?{...data(),name,avatar:photo}:{name,avatar:photo,start:Math.max(0,Math.round(parse($('budget').value)*100)),in:0,out:0};
+    const d=me?{...data(),name,avatar:photo}:{name,avatar:photo,start:Math.max(0,Math.round(parse($('budget').value)*100)),in:0,out:0,mode:newRoomMode()};
     write(async()=>{await mine(d);editing=false;screens()});
   }
   if(a==='put'||a==='take'||a==='all'){
@@ -291,7 +291,7 @@ document.addEventListener('click',e=>{
       try{await mine(d);prev=before;$('amt').value='';sel=[]}catch(e){list.old=list.slice();paint();throw e}finally{stage()}
     });
   }
-  if(a==='undo'){if(!prev){toast('Niente da annullare');return}const d={...prev,name:me.name,avatar:me.avatar||''};write(async()=>{await mine(d);prev=null;toast('Mossa annullata')})}
+  if(a==='undo'){if(!prev){toast('Niente da annullare');return}const d={...prev,name:me.name,avatar:me.avatar||'',g:me.g,a:me.a};write(async()=>{await mine(d);prev=null;toast('Mossa annullata')})}
   if(a==='reset'&&host){
     if(!armed){armed=true;b.textContent='Tocca ancora per svuotare il tavolo';return}
     armed=false;b.textContent='Nuova partita';
@@ -472,5 +472,6 @@ listen();
   db.collection('players').onSnapshot(s=>{const old=list;list=s.docs.map(x=>({...x.data(),id:x.id}));list.old=old;paint()},()=>toast('Collegamento perso: ricarica la pagina'));
 })();
 </script>
+<script src="game.js"></script>
 </body>
 </html>

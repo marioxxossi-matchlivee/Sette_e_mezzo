@@ -222,7 +222,7 @@ area.onclick=e=>{
   });
 };
 
-// ---- conta carte (solo "Nunzio", stanze con carte vere) ----
+// ---- conta carte (stanze con carte vere) ----
 const KEYS=['1','2','3','4','5','6','7','f','m'],LABEL={f:'Figura',m:'Matta (Re 🪙)'},FULL={f:11,m:1};
 const num_=k=>k==='f'?8:k==='m'?'m':+k;
 let st={out:[],hand:[],toHand:false,opp:1,stop:10,tie:'split'};
@@ -299,7 +299,7 @@ panel.onclick=e=>{
 };
 let btn;
 function secret(){
-  const on=me&&!me.gone&&String(me.name).trim().toLowerCase()==='nunzio'&&mode()==='vere';
+  const on=me&&!me.gone&&mode()==='vere';
   if(on&&!btn){btn=el('button',{className:'icon',textContent:'•••'});btn.onclick=()=>{panel.hidden=false;count_()};$('tilt').before(btn)}
   if(!on){btn?.remove();btn=null;panel.hidden=true}
 }

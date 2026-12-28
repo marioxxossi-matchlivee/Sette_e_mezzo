@@ -276,8 +276,7 @@ document.addEventListener('click',e=>{
   if(!db){toast('Collegamento non ancora pronto');return}
   if(a==='profile'){editing=true;$('name').value=me.name;photo=me.avatar||'';$('preview').innerHTML=inner(me);screens();return}
   if(a==='exit'){
-    if(!leaving){leaving=true;toast('Tocca ancora per uscire');setTimeout(()=>leaving=false,3000);return}
-    leaving=false;const d={...data(),gone:true},g=list.map(p=>p.g).filter(Boolean).sort((x,y)=>y.n-x.n)[0];
+    const d={...data(),gone:true},g=list.map(p=>p.g).filter(Boolean).sort((x,y)=>y.n-x.n)[0];
     if(g&&g.ids.includes(uid))d.a={n:g.n,acts:(me.a?.n===g.n?me.a.acts:'')+'s'}; // chi esce sta
     write(async()=>{await mine(d);prev=null;editing=false;photo='';$('name').value='';$('preview').innerHTML=EMPTY;screens()});
     return;
@@ -307,7 +306,7 @@ document.addEventListener('click',e=>{
     write(async()=>{for(const p of list)await db.doc('players/'+p.id).delete();prev=null});
   }
 });
-let leaving=false;const EMPTY=$('preview').innerHTML;
+const EMPTY=$('preview').innerHTML;
 const ON='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M3 9.5h3.5L12 5v14l-5.5-4.5H3z"/><path d="M15 9q2 3 0 6M17.8 6.5q4 5.500 0 11"/></svg>',OFF='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M3 9.5h3.5L12 5v14l-5.5-4.5H3z"/><path d="M15.500 9.500l5 5M20.500 9.500l-5 5"/></svg>';
 $('mute').innerHTML=muted?OFF:ON;
 setTimeout(()=>{stage();$('amt').addEventListener('input',()=>{sel=split(Math.round(parse($('amt').value)*100));stage()})});

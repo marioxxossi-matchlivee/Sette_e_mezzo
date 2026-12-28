@@ -7,18 +7,26 @@ el('style',{textContent:`
 html{touch-action:pan-x pan-y}*{-webkit-tap-highlight-color:transparent}
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input{-webkit-user-select:text;user-select:text}
 .well{position:relative}
-#cards{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;border:6px solid #4a2715;border-radius:26px;background:radial-gradient(#177657,#093627 80%);box-shadow:inset 0 0 0 2px var(--gold),inset 0 0 30px #0009;text-align:center}
-.felt{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;justify-content:safe center;gap:6px;padding:8px}
-.bar{display:flex;gap:8px;justify-content:center;padding:0 8px 8px}.bar button{flex:1;padding:9px 6px}.bar:empty{display:none}
-.hand{padding:4px;border-radius:12px;border:1px solid transparent}.hand b{display:block;font:600 .9rem var(--serif);color:var(--gold)}
-.hand em{margin-left:8px;padding:0 8px;border-radius:99px;background:#0007;color:var(--ivory);font-style:normal}
-.hand>div{display:flex;justify-content:center;padding-left:16px}
-.pc{width:58px;height:87px;flex:0 1 auto;min-width:30px;margin-left:-8px;filter:drop-shadow(0 3px 3px #0009)}
-.deal{animation:deal .4s ease-out}@keyframes deal{from{opacity:0;transform:translate(60px,-60px) rotate(25deg)}}
-.turn{border-color:var(--gold);background:#0004}
-.result{margin:2px auto;padding:6px 16px;border-radius:99px;background:var(--ivory);color:#2b1d05;font-weight:800}
-.empty .pc{margin:0}
-.dig .info{display:none}.dig .seats{height:0;overflow:hidden}.dig #stage{height:40px}.dig .stack{transform:scale(.6);transform-origin:bottom}
+#cards{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 40%,#1b8a62,#0a4a33 60%,#04241a);text-align:center;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+#cards[hidden],#back[hidden]{display:none}#cards button{min-height:44px}
+#cards header{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;gap:8px}
+.felt{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;justify-content:safe center;align-items:center;gap:8px;padding:4px 8px}
+.pot{padding:6px 18px;border-radius:99px;background:#0008;border:2px solid var(--gold);font:800 1.1rem var(--serif);color:var(--gold)}
+.others{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.hand{padding:4px 6px;border-radius:14px;border:2px solid transparent}.hand b{display:block;margin-bottom:4px}
+.hand em{margin-left:8px;padding:1px 10px;border-radius:99px;background:#000a;font-style:normal;color:var(--gold)}
+.hand>div{display:flex;justify-content:center;gap:4px}
+.pc{width:64px;height:96px;flex:0 1 auto;min-width:40px;filter:drop-shadow(0 4px 4px #0008)}
+.others .pc{width:44px;height:66px;min-width:30px}.hand.me .pc{width:92px;height:138px;min-width:52px}
+.deal{animation:deal .45s ease-out both}@keyframes deal{from{opacity:0;transform:translate(70px,-90px) rotate(35deg) scale(.6)}}
+.turn{border-color:var(--gold);box-shadow:0 0 16px #e3bd6288}
+.result{margin:0;padding:8px 22px;border-radius:99px;background:var(--ivory);color:#2b1d05;font:800 1.2rem var(--serif)}
+#cards footer{background:#0009;border-top:2px solid var(--gold);border-radius:20px 20px 0 0;padding:8px 10px}
+#cards footer p{margin:0 0 8px}.bar{display:flex;gap:8px}.bar button{flex:1;font-size:1.05rem}
+.chips{display:flex;justify-content:center;gap:8px;margin-bottom:8px}
+#cards .chips button{width:54px;height:54px;padding:0;border-radius:50%;border:4px dashed #fff;background:#8e1b2c;color:#fff;font-weight:800}
+#cards .chips button:disabled{opacity:.35}#cards .link{background:none;border:0;color:var(--gold);text-decoration:underline}
+#back{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:8}#toast{z-index:30}
 #count{position:fixed;inset:0;z-index:20;overflow-y:auto;background:var(--deep);padding:calc(env(safe-area-inset-top,0px) + 10px) 12px calc(env(safe-area-inset-bottom,0px) + 16px)}
 #count>div{max-width:516px;margin:auto}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
 .grid button small{display:block;font-weight:400}`},document.head);
@@ -43,27 +51,21 @@ pick.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;chosen=b.data
 window.newRoomMode=()=>list.length?undefined:chosen;
 const mode=()=>list[0]?.mode||'vere';
 
-// ---- carte digitali ----
-const COL=['#c8901c','#a3202c','#24508f','#2f6b2a'];
-el('div',{innerHTML:`<svg width="0" height="0" style="position:absolute">
-<symbol id="s0" viewBox="-8 -8 16 16"><circle r="7.5" fill="#e8b93c" stroke="#8d6a24"/><circle r="4.8" fill="none" stroke="#8d6a24" stroke-dasharray="1.5 1"/><path d="M0-3L1-1 3 0 1 1 0 3-1 1-3 0-1-1z" fill="#a3202c"/></symbol>
-<symbol id="s1" viewBox="-8 -8 16 16"><path d="M-6-7H6C6-1 3 1 1.200 1.500V5L5 7.500H-5L-1.200 5V1.500C-3 1-6-1-6-7z" fill="#a3202c" stroke="#e8b93c"/><path d="M-5-4H5" stroke="#e8b93c" stroke-width="1.5"/></symbol>
-<symbol id="s2" viewBox="-8 -8 16 16"><path d="M0-8L2.200-5V2H-2.200V-5z" fill="#cfd8e6" stroke="#24508f"/><path d="M-5 2H5V4H-5zM-1.300 4H1.300V7H-1.300z" fill="#24508f"/><circle cy="7" r="1.3" fill="#e8b93c"/></symbol>
-<symbol id="s3" viewBox="-8 -8 16 16"><path d="M-1.500 8L-3-4Q-4-8 0-8T3-4L1.500 8z" fill="#8a5a2b" stroke="#4a2715"/><path d="M-2.500-2Q-7-3-6-7Q-3-6-2.500-2M2.500 1Q7 0 6-4Q3-3 2.500 1" fill="#2f6b2a"/></symbol></svg>`},document.body);
-const PIPS=[[[30,45]],[[30,27],[30,63]],[[30,22],[30,45],[30,68]],[[21,30],[39,30],[21,60],[39,60]],[[21,27],[39,27],[30,45],[21,63],[39,63]],[[21,23],[39,23],[21,45],[39,45],[21,67],[39,67]],[[21,23],[39,23],[30,34],[21,45],[39,45],[21,67],[39,67]]];
-const use=(s,x,y,w)=>`<use href="#s${s}" x="${x-w/2}" y="${y-w/2}" width="${w}" height="${w}"/>`;
-function figure(v,col){
-  if(v===9)return `<path d="M17 68Q19 45 33 39L31 28 38 33Q48 38 46 52L40 55 36 50Q34 58 40 68z" fill="#8a5a2b" stroke="#4a2715"/><path d="M33 39Q24 45 23 56" stroke="${col}" stroke-width="4" fill="none"/><circle cx="39" cy="40" r="1.5"/>`;
-  return `<path d="M18 69L23 48Q30 42 37 48L42 69z" fill="${col}"/><path d="M30 46V69" stroke="#e8b93c" stroke-width="3"/><circle cx="30" cy="36" r="8" fill="#f0c9a0" stroke="#7a4a2a"/>${v===10?'<path d="M21 30L20 17 26 23 30 15 34 23 40 17 39 30z" fill="#e8b93c" stroke="#8d6a24"/><path d="M24 40Q30 52 36 40Q30 44 24 40" fill="#8a5a2b"/>':`<path d="M20 31Q22 20 33 22T41 31z" fill="${col}"/><path d="M37 23Q46 14 45 26" fill="none" stroke="#e8b93c" stroke-width="2"/>`}`;
+// ---- carte digitali: tavolo a tutto schermo, mano guidata ----
+const COL=['#b97f00','#c0182b','#1457b8','#1d7a2e'],SUIT=['DENARI','COPPE','SPADE','BASTONI'];
+const ICON=[
+ '<circle r="14" fill="#f4bd1c" stroke="#8a6200" stroke-width="2"/><circle r="9" fill="none" stroke="#8a6200" stroke-width="1.5"/><path d="M0-6L2-2 6 0 2 2 0 6-2 2-6 0-2-2z" fill="#8a6200"/>',
+ '<path d="M-12-13H12C12-2 7 3 2.500 4V9L9 14H-9L-2.500 9V4C-7 3-12-2-12-13z" fill="#c0182b"/><path d="M-10-8H10" stroke="#f4bd1c" stroke-width="3"/>',
+ '<path d="M0-15L4-9V5H-4V-9z" fill="#1457b8"/><path d="M-10 5H10V9H-10zM-2.500 9H2.500V14H-2.500z" fill="#0c2f66"/>',
+ '<path d="M-3 15L-7-7Q-8-15 0-15T7-7L3 15z" fill="#1d7a2e"/><path d="M-2-9V9M2-5V4" stroke="#fff" stroke-width="1.2" opacity=".6"/>'];
+const icon=(s,x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k})">${ICON[s]}</g>`;
+const FIG={8:'<path d="M-9 17Q-9-1 0-1T9 17z"/><circle cy="-7" r="7"/><path d="M-10-10Q-6-20 6-17L11-10z"/>',9:'<path d="M-12 17L-9 5 1-4-4-3-12 1-14-5 0-16 2-21 6-15Q17-7 12 17z"/>',10:'<path d="M-15 12L-17-13-7-3 0-17 7-3 17-13 15 12z"/><path d="M-15 15H15V20H-15z"/>'};
+function svg(c,cls,style=''){
+  const open=`<svg class="pc ${cls}" style="${style}" viewBox="0 0 60 90"`;
+  if(c==null)return `${open}><rect x="1" y="1" width="58" height="88" rx="7" fill="#8e1b2c" stroke="#fff" stroke-width="2.5"/><rect x="7" y="7" width="46" height="76" rx="4" fill="none" stroke="#f0c75e" stroke-width="1.5"/><path d="M30 24L48 45 30 66 12 45z" fill="#f0c75e"/><text x="30" y="50" text-anchor="middle" font-size="13" font-weight="800" fill="#8e1b2c">7½</text></svg>`;
+  const s=c/10|0,v=c%10+1,name=c===9?'★ MATTA':v>7?['FANTE','CAVALLO','RE'][v-8]:SUIT[s];
+  return `${open} role="img" aria-label="${v} di ${SUIT[s].toLowerCase()}"><rect x="1" y="1" width="58" height="88" rx="7" fill="#fff" stroke="${c===9?'#f4bd1c':'#777'}" stroke-width="${c===9?3:1}"/><text x="13" y="23" text-anchor="middle" font-size="22" font-weight="900" font-family="system-ui" fill="${COL[s]}" letter-spacing="-1">${v}</text>${v>7?icon(s,47,15,.55)+`<g fill="${COL[s]}" transform="translate(30 52)">${FIG[v]}</g>`:icon(s,13,35,.5)+icon(s,36,54,1.25)}<text x="30" y="84" text-anchor="middle" font-size="8.500" font-weight="800" font-family="system-ui" fill="#222">${name}</text></svg>`;
 }
-function svg(c,cls){
-  if(c==null)return `<svg class="pc ${cls}" viewBox="0 0 60 90"><rect x="1" y="1" width="58" height="88" rx="6" fill="#7d1f2b" stroke="#f7efd9" stroke-width="2"/><path d="M6 6L54 84M54 6L6 84M30 6L54 45 30 84 6 45z" fill="none" stroke="#e3bd62" opacity=".6"/><rect x="5" y="5" width="50" height="80" rx="3" fill="none" stroke="#e3bd62"/><circle cx="30" cy="45" r="12" fill="#7d1f2b" stroke="#e3bd62"/><text x="30" y="50" text-anchor="middle" font-size="13" fill="#e3bd62" font-family="Georgia">7½</text></svg>`;
-  const s=c/10|0,v=c%10+1,n=NAMES[v]||v,matta=c===9;
-  const idx=`<text x="8" y="14" text-anchor="middle" font-size="12" font-weight="800" font-family="Georgia" fill="${COL[s]}">${n}</text>`;
-  const body=v>7?figure(v,COL[s])+use(s,48,13,14):PIPS[v-1].map(([x,y])=>use(s,x,y,v===1?34:14)).join('');
-  return `<svg class="pc ${cls}" viewBox="0 0 60 90" role="img" aria-label="${n} di ${['denari','coppe','spade','bastoni'][s]}"><rect x="1" y="1" width="58" height="88" rx="6" fill="#fbf5e3" stroke="${matta?'#e3bd62':'#8d6a24'}" stroke-width="${matta?3:1}"/><rect x="4" y="4" width="52" height="82" rx="3" fill="none" stroke="#8d6a2455"/>${body}${idx}<g transform="rotate(180 30 45)">${idx}</g>${matta?'<text x="30" y="82" text-anchor="middle" font-size="8" font-weight="800" fill="#8d6a24">★ MATTA</text>':''}</svg>`;
-}
-const NAMES={8:'F',9:'C',10:'R'};
 function deck(seed){
   let x=seed>>>0;const rnd=()=>{x=x+0x6D2B79F5|0;let t=Math.imul(x^x>>>15,1|x);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296};
   const d=Array.from({length:40},(_,i)=>i);
@@ -87,76 +89,105 @@ function table(){
   }
   if(g.dealer){
     bank={cards:[d[g.ids.length]]};
-    // il mazziere gioca per ultimo e chiede carta sotto il 5
-    if(!turn&&hands.some(h=>h.s<=15))while(score(bank.cards.map(val))<10)bank.cards.push(d[next++%40]);
+    // il mazziere gioca per ultimo: chiede carta finché non batte (pari compreso) almeno metà dei giocatori
+    if(!turn&&hands.some(h=>h.s<=15))while(hands.filter(h=>h.s>15||h.s<=score(bank.cards.map(val))).length*2<hands.length)bank.cards.push(d[next++%40]);
     bank.s=score(bank.cards.map(val));
   }
   return{g,hands,turn,bank};
 }
 const wins=(x,bank)=>x.s<=15&&(bank.s>15||x.s>bank.s);
-const area=el('div',{id:'cards',hidden:true},document.querySelector('.well'));
-let armedNew=false,dealer=true,seen=new Set();
-function hand(name,id,cards,info,open,on,g){
-  return `<div class="hand${on?' turn':''}"><b>${name}${info?`<em>${info}</em>`:''}</b><div>${cards.map((c,i)=>{const k=g.n+':'+id+':'+i+':'+(open||i>0),cls=seen.has(k)?'':'deal';seen.add(k);return svg(open||i?c:null,cls)}).join('')}</div></div>`;
+const winners=t=>{if(t.bank)return t.hands.filter(x=>wins(x,t.bank));const ok=t.hands.filter(x=>x.s<=15),top=Math.max(...ok.map(x=>x.s));return ok.filter(x=>x.s===top)};
+// chi deve ancora regolare la mano finita
+const owes=t=>!t||t.turn?[]:(t.bank?t.hands:winners(t)).map(x=>x.p).filter(p=>(!p.gone||p.id===uid)&&p.paid!==t.g.n);
+const area=el('div',{id:'cards',hidden:true},document.body);
+const back=el('button',{id:'back',textContent:'🂠 Torna al tavolo',hidden:true},document.body);
+let dealer=true,bet=0,small=false,seen=new Set(),timer=0;
+const eur=c=>num(c/100)+' €';
+const later=(f,ms)=>{if(!timer)timer=setTimeout(()=>{timer=0;f()},ms)};
+function hand(name,id,cards,info,open,cls,g){
+  return `<div class="hand ${cls}"><b>${name}${info?`<em>${info}</em>`:''}</b><div>${cards.map((c,i)=>{const show_=open||i>0,k=g.n+':'+id+':'+i+':'+show_,fresh=!seen.has(k);seen.add(k);return svg(show_?c:null,fresh?'deal':'',fresh?`animation-delay:${i*.25}s`:'')}).join('')}</div></div>`;
 }
 function cards(){
-  const dig=mode()==='digitali';
-  area.hidden=!dig;$('play').classList.toggle('dig',dig);
-  const takes=['take','all'].map(a=>document.querySelector(`[data-a="${a}"]`)),put=document.querySelector('[data-a="put"]');
-  const t=dig?table():null,auto=!!t?.g.dealer&&(!!t.turn||list.filter(p=>!p.gone).length<2);
-  takes.forEach(b=>b.hidden=auto);put.disabled=!!t?.turn&&!!t.g.dealer&&!t.g.ids.includes(uid);
-  if(!dig)return;
-  const active=list.filter(p=>!p.gone),host=active[0]?.id===uid,alone=active.length===1;
-  let h='',bar='';
+  const dig=mode()==='digitali'&&!!me&&!me.gone;
+  area.hidden=!dig||small;back.hidden=!dig||!small;
+  if(area.hidden){if(me?.gone&&owes(table()).some(p=>p.id===uid))later(settle,500);return}
+  const t=table(),active=list.filter(p=>!p.gone),driver=active[0]?.id===uid,over=!t?.turn,nx=(t?.g.n||0)+1;
+  const owed=owes(t),ready=active.filter(p=>p.b?.n===nx),mineBet=me.b?.n===nx;
+  const label=x=>show(x.s)+(x.s>15?' · SBALLATO':'');
+  let top='',mid='',low='',dock='',msg='';
   if(t){
-    const over=!t.turn,b=t.bank;
-    if(b)h+=hand('Mazziere','bank',b.cards,over?show(b.s)+(b.s>15?' · sballato':''):'',over,false,t.g);
-    h+=t.hands.map(x=>{
-      const open=x.p.id===uid||over||x.s>15;
-      return hand(esc(x.p.name),x.p.id,x.cards,open?show(x.s)+(x.s>15?' · sballato':''):'',open,x.p.id===t.turn,t.g);
-    }).join('');
-    if(t.turn===uid)bar='<button data-g="c">Carta</button><button class="take" data-g="s">Sto</button>';
-    if(over){
-      const ok=t.hands.filter(x=>x.s<=15),top=Math.max(...ok.map(x=>x.s)),w=ok.filter(x=>x.s===top);
-      const msg=b?(wins(t.hands[0]||{s:16},b)?'Hai battuto il mazziere!':'Vince il mazziere'):w.length?(w.length>1?'Pari: ':'Vince ')+w.map(x=>esc(x.p.name)).join(' e ')+' con '+show(top):'Tutti sballati: il piatto resta';
-      h+=`<p class="result">${msg}</p>`;
-      if(b&&t.g.ids.includes(uid)&&me.paid!==t.g.n)setTimeout(settle,900);
+    if(t.bank)top=hand('Mazziere','bank',t.bank.cards,over?label(t.bank):'',over,'',t.g);
+    for(const x of t.hands){
+      const mine_=x.p.id===uid,open=mine_||over||x.s>15;
+      const h=hand(mine_?'Tu':esc(x.p.name),x.p.id,x.cards,open?label(x):'',open,(mine_?'me':'')+(x.p.id===t.turn?' turn':''),t.g);
+      if(mine_)low=h;else mid+=h;
     }
-  }else h=`<div class="empty">${svg(null,'')}<p>Punta, poi distribuisci le carte.</p></div>`;
-  if(host){
-    if(alone&&!t?.turn)bar+=`<button class="alt" data-g="dealer" aria-pressed="${dealer}">Mazziere: ${dealer?'sì':'no'}</button>`;
-    bar+=`<button class="${t?.turn?'alt':''}" data-g="new">${armedNew?'Tocca ancora per annullare':t?.turn?'Annulla mano':'Distribuisci'}</button>`;
+    if(over){
+      const w=winners(t);
+      msg=!t.hands.length?'Mano annullata':t.bank?(w.some(x=>x.p.id===uid)?'Hai vinto! 🎉':t.g.ids.includes(uid)?'Vince il mazziere':w.length?'Battono il mazziere: '+w.map(x=>esc(x.p.name)).join(', '):'Vince il mazziere'):w.some(x=>x.p.id===uid)?(w.length>1?'Pareggio!':'Hai vinto! 🎉'):w.length?'Vince '+w.map(x=>esc(x.p.name)).join(' e '):'Tutti sballati: il piatto resta';
+    }
   }
-  area.innerHTML=`<div class="felt">${h}</div><div class="bar">${bar}</div>`;
-}
-// col mazziere la puntata si paga o si perde da sola; "bank" è quanto arriva dal banco
-function settle(){
-  const t=table();
-  if(!t?.bank||t.turn||!me||me.paid===t.g.n||!t.g.ids.includes(uid))return;
-  if(busy)return setTimeout(settle,500);
-  const d=data(),x=t.hands.find(h=>h.p.id===uid),c=Math.round(S.pot*100);
-  d.paid=t.g.n;
-  if(c>0){
-    d.out+=c;d.bank=n(me.bank)+(wins(x,t.bank)?c:-c);
-    d.m=[...d.m,{t:Math.max(Date.now(),...list.flatMap(p=>(p.m||[]).map(y=>y.t+1))),take:c}];
-  }
-  write(async()=>{await mine(d);prev=null});
-}
-area.onclick=e=>{
-  const k=e.target.closest('[data-g]')?.dataset.g;if(!k||!db||!me)return;
-  if(k==='dealer'){dealer=!dealer;cards();return}
-  const t=table(),d=data();
-  if(k==='new'){
-    if(t?.turn&&!armedNew){armedNew=true;cards();return}
-    armedNew=false;
-    if(t?.bank&&!t.turn&&t.g.ids.includes(uid)&&me.paid!==t.g.n)return settle();
-    const ids=list.filter(p=>!p.gone).map(p=>p.id),k2=(t?.g.n||0)+1;
-    d.g={n:k2,seed:crypto.getRandomValues(new Uint32Array(1))[0],ids,dealer:dealer&&ids.length===1};d.a={n:k2,acts:''};
+  if(!over){
+    if(t.turn===uid)dock='<p>Tocca a te</p><div class="bar"><button data-g="c">Carta</button><button class="take" data-g="s">Sto</button></div>';
+    else dock=`<p>Gioca ${esc(list.find(p=>p.id===t.turn)?.name||'')}…</p>`+(driver?'<div class="bar"><button class="alt" data-g="void">Annulla mano</button></div>':'');
+  }else if(owed.some(p=>p.id===uid)){dock='<p>Pago la mano…</p>';later(settle,1800)}
+  else if(!mineBet){
+    const max=Math.round(cash(me)*100);bet=Math.min(bet,max);
+    dock=max<=0?'<p>Saldo finito</p><div class="bar"><button data-g="skip">Salta la mano</button></div>':
+      `<p>La tua puntata: <strong>${eur(bet)}</strong></p><div class="chips">${[20,50,100,200,500].map(c=>`<button data-chip="${c}" ${bet+c>max?'disabled':''}>${c<100?c+'c':c/100+'€'}</button>`).join('')}</div><div class="bar"><button class="alt" data-g="zero">Azzera</button><button class="alt" data-g="skip">Passa</button><button class="take" data-g="bet" ${bet?'':'disabled'}>Punta</button></div>`;
+    if(driver)dock+=`<button class="link" data-g="dealer">Mazziere automatico: ${dealer?'sì':'no'}</button>`;
   }else{
-    if(t?.turn!==uid)return;
-    d.a={n:t.g.n,acts:(me.a?.n===t.g.n?me.a.acts:'')+k};
+    const wait=[...new Set([...owed,...active.filter(p=>p.b?.n!==nx)])];
+    dock=`<p>${wait.length?'Aspetto '+wait.map(p=>esc(p.name)).join(', '):ready.some(p=>p.b.c>0)?'Distribuisco…':'Hanno passato tutti'}</p>`;
+    if(!wait.length&&!ready.some(p=>p.b.c>0))dock+='<div class="bar"><button data-g="rebet">Punta di nuovo</button></div>';
+    else if(driver&&wait.length&&ready.some(p=>p.b.c>0))dock+='<div class="bar"><button class="alt" data-g="force">Distribuisci senza aspettare</button></div>';
+    if(driver&&!wait.length&&ready.some(p=>p.b.c>0))later(()=>deal(),900);
   }
-  write(()=>mine(d));
+  area.innerHTML=`<header><button data-g="exit">⏻ Esci</button><span>Saldo <b>${eur(Math.round(cash(me)*100))}</b></span><button data-g="menu">☰ Menu</button></header>
+<div class="felt">${top}<div class="pot">Piatto ${eur(Math.round(S.pot*100))}</div>${msg?`<p class="result">${msg}</p>`:''}<div class="others">${mid}</div>${low}</div><footer>${dock}</footer>`;
+}
+// invio di una modifica; se c'è già un salvataggio in corso riprova
+function send(change){
+  if(busy)return setTimeout(()=>send(change),400);
+  const d=change();if(d)write(async()=>{await mine(d);prev=null});
+}
+const move=(d,kind,c)=>d.m=[...d.m,{t:Math.max(Date.now(),...list.flatMap(p=>(p.m||[]).map(y=>y.t+1))),...(kind==='put'?{put:split(c)}:{take:c})}];
+const deal=force=>send(()=>{
+  const t=table(),nx=(t?.g.n||0)+1,active=list.filter(p=>!p.gone);
+  if(t?.turn||(!force&&(owes(t).length||active.some(p=>p.b?.n!==nx))))return;
+  const ids=active.filter(p=>p.b?.n===nx&&p.b.c>0).map(p=>p.id);if(!ids.length)return;
+  return{...data(),g:{n:nx,seed:crypto.getRandomValues(new Uint32Array(1))[0],ids,pot:Math.round(S.pot*100),dealer,st:Object.fromEntries(active.map(p=>[p.id,p.b?.n===nx?p.b.c:0]))}};
+});
+// pagamento automatico; "bank" è quanto arriva dal mazziere (o va a lui)
+const settle=()=>send(()=>{
+  const t=table();if(!owes(t).some(p=>p.id===uid))return;
+  const d=data(),w=winners(t),i=w.findIndex(x=>x.p.id===uid);
+  const c=t.bank?t.g.st?.[uid]??t.g.pot:Math.floor(t.g.pot/w.length)+(i?0:t.g.pot%w.length);
+  d.paid=t.g.n;
+  if(c>0){d.out+=c;if(t.bank)d.bank=n(me.bank)+(i<0?-c:c);move(d,'take',c)}
+  return d;
+});
+back.onclick=()=>{small=false;cards()};
+area.onclick=e=>{
+  const b=e.target.closest('button');if(!b||b.disabled||!db||!me)return;
+  const k=b.dataset.g;
+  if(b.dataset.chip){bet+=+b.dataset.chip;return cards()}
+  if(k==='zero'){bet=0;return cards()}
+  if(k==='dealer'){dealer=!dealer;return cards()}
+  if(k==='menu'){small=true;return cards()}
+  if(k==='exit')return document.querySelector('[data-a="exit"]').click();
+  if(k==='force')return deal(true);
+  send(()=>{
+    const t=table(),d=data(),nx=(t?.g.n||0)+1;
+    if(k==='bet'||k==='skip'){
+      if(t?.turn||me.b?.n===nx)return;
+      const c=k==='bet'?Math.min(bet,Math.round(cash(me)*100)):0;
+      d.b={n:nx,c};if(c){d.in+=c;move(d,'put',c)}
+    }else if(k==='rebet')d.b=null;
+    else if(k==='void'){d.g={n:t.g.n+1,seed:0,ids:[],pot:0}}
+    else{if(t?.turn!==uid)return;d.a={n:t.g.n,acts:(me.a?.n===t.g.n?me.a.acts:'')+k}}
+    return d;
+  });
 };
 
 // ---- conta carte (solo "Nunzio", stanze con carte vere) ----

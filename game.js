@@ -229,36 +229,19 @@ let st={out:[],hand:[],toHand:false,opp:1,stop:10,tie:'split'};
 try{Object.assign(st,JSON.parse(localStorage.getItem('conta:'+new URLSearchParams(location.search).get('stanza'))))}catch(e){}
 const save=()=>{try{localStorage.setItem('conta:'+new URLSearchParams(location.search).get('stanza'),JSON.stringify(st))}catch(e){}};
 const left=k=>(FULL[k]||4)-[...st.out,...st.hand].filter(x=>x===k).length;
-// stima per simulazione: si mescolano le carte rimaste e gli avversari le pescano davvero (senza ripescare le stesse)
+// si sta solo se è più probabile sballare che no; contro il banco, che vince i pareggi
 function advise(){
   const rest=KEYS.flatMap(k=>Array(Math.max(0,left(k))).fill(num_(k))),hand=st.hand.map(num_),s=score(hand);
-  let x=12345;const rnd=()=>(x=(Math.imul(x,1664525)+1013904223)>>>0)/4294967296;
-  const N=12000,T=[];for(let t=s+1;t<=15;t++)T.push(t);
-  const zero=()=>({w:0,t:0,v:0}),stay=zero(),draws=T.map(zero),d=rest.slice();
-  // pesca dal mazzo mescolato, gli avversari stanno da st.stop
-  function play(from,mine,out){
-    let i=from,top=0,ties=0;
-    for(let o=0;o<st.opp&&i<d.length;o++){
-      const h=[d[i++]];let v=score(h);
-      while(v<st.stop&&i<d.length){h.push(d[i++]);v=score(h)}
-      if(v>15)continue;
-      if(v>top){top=v;ties=1}else if(v===top)ties++;
-    }
-    if(mine>top){out.w++;out.v++}else if(mine===top){out.t++;if(st.tie==='split')out.v+=1/(ties+1)}
-  }
-  for(let n_=0;n_<N;n_++){
-    for(let i=0;i<d.length;i++){const j=i+(rnd()*(d.length-i)|0);[d[i],d[j]]=[d[j],d[i]]}
-    if(s<=15)play(0,s,stay);
-    if(s<15&&d.length)T.forEach((t,k)=>{
-      const h=hand.slice();let i=0,v;
-      do{h.push(d[i++]);v=score(h)}while(v<t&&i<d.length);
-      if(v<=15)play(i,v,draws[k]);
-    });
-  }
-  const draw=draws.reduce((a,b)=>b.v>a.v?b:a,zero());
-  const pc=o=>({w:o.w/N,t:o.t/N,v:o.v/N});
   const bust=rest.length?rest.filter(c=>score([...hand,c])>15).length/rest.length:0;
-  return{s,bust,stay:pc(stay),draw:pc(draw),canDraw:s<15&&rest.length>0};
+  // stima: il banco chiede carta finché non ti raggiunge
+  const N=12000,d=rest.slice();let x=12345,w=0;const rnd=()=>(x=(Math.imul(x,1664525)+1013904223)>>>0)/4294967296;
+  if(s<=15)for(let t=0;t<N;t++){
+    for(let i=0;i<d.length;i++){const j=i+(rnd()*(d.length-i)|0);[d[i],d[j]]=[d[j],d[i]]}
+    const h=[];let v=0,i=0;
+    while(i<d.length&&(!i||v<s)){h.push(d[i++]);v=score(h)}
+    if(v>15||v<s)w++;
+  }
+  return{s,bust,win:w/N,go:s<15&&rest.length>0&&bust<=.5};
 }
 const panel=el('div',{id:'count',hidden:true},document.body);
 const pct=x=>Math.round(x*100)+'%';
@@ -269,16 +252,14 @@ function count_(){
   const total=KEYS.reduce((t,k)=>t+left(k),0);
   let res='<div class="verdict"><h2>Qual è la tua carta?</h2><p>Segna le carte uscite, poi scegli “La mia mano”.</p></div>';
   if(st.hand.length){
-    const a=advise(),go=a.canDraw&&a.draw.v>a.stay.v,best=go?a.draw:a.stay;
+    const a=advise(),go=a.go;
     res=`<div class="verdict ${a.s>15?'bad':go?'go':'stop'}"><div>${st.hand.map(tile).join('')}<strong>${show(a.s)}</strong></div><h2>${a.s>15?'SBALLATO':go?'CHIEDI CARTA':'STAI'}</h2></div>`;
-    if(a.s<=15)res+=meter('Vinci da solo',best.w,'win')+meter('Pareggi',best.t,'')+meter('Perdi',Math.max(0,1-best.w-best.t),'lose')+`<div class="cmp"><div class="${go?'':'sel'}">Se stai<b>${pct(a.stay.v)}</b></div><div class="${go?'sel':''}">Se chiedi<b>${a.canDraw?pct(a.draw.v):'–'}</b></div></div>`+meter('Rischio di sballare se chiedi',a.bust,'lose');
+    if(a.s<=15)res+=meter('Rischio di sballare se chiedi',a.bust,'lose')+meter('Vinci contro il banco se stai ora (stima)',a.win,'win');
   }
   panel.innerHTML=`<div><header><div><b>${total}</b> carte nel mazzo</div><button class="alt" data-c="close">✕</button></header>
 ${res}
 <div class="tabs"><button class="${st.toHand?'':'sel'}" data-c="seen">Carte uscite</button><button class="${st.toHand?'sel':''}" data-c="mine">La mia mano</button></div>
 <div class="keys">${KEYS.map(k=>`<button data-k="${k}" ${left(k)>0?'':'disabled'}>${k==='f'?'Figura':k==='m'?'Matta':k}<small>${left(k)} · ${pct(total?left(k)/total:0)}</small></button>`).join('')}</div>
-<div class="opts"><button data-c="less">−</button><span>Avversari: <b>${st.opp}</b></span><button data-c="more">+</button></div>
-<div class="opts"><button data-c="stop">Stanno da ${show(st.stop)}</button><button data-c="tie">Pari: ${st.tie==='split'?'si divide':'perdo'}</button></div>
 <div class="opts"><button data-c="undo">↶ Annulla</button><button data-c="end">Fine mano</button><button data-c="deck">Mazzo nuovo</button></div></div>`;
 }
 let order=[];

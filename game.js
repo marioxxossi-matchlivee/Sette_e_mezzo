@@ -229,7 +229,7 @@ let st={out:[],hand:[],toHand:false,opp:1,stop:10,tie:'split'};
 try{Object.assign(st,JSON.parse(localStorage.getItem('conta:'+new URLSearchParams(location.search).get('stanza'))))}catch(e){}
 const save=()=>{try{localStorage.setItem('conta:'+new URLSearchParams(location.search).get('stanza'),JSON.stringify(st))}catch(e){}};
 const left=k=>(FULL[k]||4)-[...st.out,...st.hand].filter(x=>x===k).length;
-// fino a 4 si chiede; sopra, si sta se è più probabile sballare che no; contro il banco, che vince i pareggi
+// si chiede solo se il rischio di sballare non supera il 50%, qualunque sia il punteggio; il banco vince i pareggi
 function advise(){
   const rest=KEYS.flatMap(k=>Array(Math.max(0,left(k))).fill(num_(k))),hand=st.hand.map(num_),s=score(hand);
   const bust=rest.length?rest.filter(c=>score([...hand,c])>15).length/rest.length:0;
@@ -241,7 +241,7 @@ function advise(){
     while(i<d.length&&(!i||v<s)){h.push(d[i++]);v=score(h)}
     if(v>15||v<s)w++;
   }
-  return{s,bust,win:w/N,go:s<15&&rest.length>0&&(bust<=.5||s<=8)};
+  return{s,bust,win:w/N,go:s<15&&rest.length>0&&bust<=.5};
 }
 const panel=el('div',{id:'count',hidden:true},document.body);
 const pct=x=>Math.round(x*100)+'%';
